@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>XUE / 词不达意</title>
+    <style>
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            background: #000; overflow: hidden; cursor: crosshair; 
+        }
+        canvas { display: block; filter: contrast(150%) brightness(120%); }
+        
+        #ui-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 10;
+            display: flex; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+<div id="ui-overlay"></div>
+<canvas id="c"></canvas>
+
+<script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let w, h, particles = [];
+    let isDown = false;
+    let frame = 0;
+
+    // 严格更新为你提供的全量歌词库
+    const lyricSentences = [
+        "有一天晚上，梦一场，你白发苍苍，说带我流浪", "我还是没犹豫，就随你去天堂", "不管能怎样，我能陪你到天亮",
+        "我陪你走过的路你不能忘，因为那是我，最快乐的时光", "你还要我怎样，要怎样，你突然来的短信就够我悲伤",
+        "我后来都会选择绕过那条街，又多希望在另一条街能遇见", "该配合你演出的我演视而不见，在逼一个最爱你的人即兴表演",
+        "其实台下的观众就我一个，其实我也看出你有点不舍", "其实感情最怕的就是拖着，越演到重场戏越哭不出了",
+        "你难过的太表面，像没天赋的演员，观众一眼能看见", "我毁了艘小船，逼我们隔着岸", "我可以为我们的散承担一半，可我偏要摧毁所有的好感",
+        "故事已经说完，懒得圆满", "难过若写不完，用情歌刁难", "雪下得那么深，下得那么认真，倒映出我躺在雪中的伤痕",
+        "爱上了你，失去了我自己", "丑八怪，在这暧昧的时代，我的存在，是意外", "如果世界漆黑，其实我很美",
+        "我宁愿，留在你方圆几里，我的心，要不回就送你", "因为我爱你，和你没关系", "爱不爱都可以，我怎样都依你",
+        "我们的爱情到这刚刚好，剩不多也不少，还能忘掉", "用力爱过的人，不该计较", "你听不到我的声音，怕脱口而出是你姓名",
+        "我有点疼，但是我还能忍，是不是爱你我算还有点天分", "当朋友问你关于我，我都会轻描淡写仿佛没爱过", "其实我根本没人说，其实我没你不能活",
+        "我多高尚，向自尊开了枪", "我能送你回家吗，外面可能要下雨了", "我想摸你的头发，只是简单的试探啊",
+        "你退半步的动作认真的吗，小小的动作伤害还那么大", "明知这是一场意外，你要不要来", "我还要遇见几个你，才可以忘记你",
+        "你挥动万缕千丝间，我随着你的美沦陷", "人类用沙想捏出梦里通天塔，为贪念不惜代价", "像风一样，你靠近云都下降",
+        "角色精湛，主题略荒诞", "感情像牛奶一杯，越甜越让人生畏", "这星球像一颗胚胎，将我们温柔地覆盖"
+    ];
+
+    const fragments = ["不舍", "别走", "荒诞", "痛苦", "撕裂", "暧昧", "遗憾", "破碎", "坠", "溺", "演", "瞒"];
+
+    function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+    }
+    window.onresize = resize;
+    resize();
+
+    class Particle {
+        constructor(x, y, text) {
+            this.x = x; this.y = y;
+            this.text = text;
+            this.life = 1.0;
+            this.vx = (Math.random() - 0.5) * 4;
+            this.vy = (Math.random() - 0.8) * 2;
+            this.size = 14 + Math.random() * 22;
+        }
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.vx += (Math.random() - 0.5) * 0.4;
+            this.life -= 0.012;
+        }
+        draw() {
+            ctx.fillStyle = `rgba(255, 255, 255, ${this.life * 0.9})`;
+            ctx.font = `100 ${this.size}px "PingFang SC", serif`;
+            ctx.fillText(this.text, this.x, this.y);
+            // 随机噪点增强破碎感
+            if(Math.random() > 0.6) {
+                ctx.fillRect(this.x + Math.random()*80, this.y + Math.random()*40, 1, 1);
+            }
+        }
+    }
+
+    let mx = 0, my = 0;
+    window.onmousemove = e => {
+        mx = e.clientX; my = e.clientY;
+        if (Math.random() > 0.75) {
+            const txt = Math.random() > 0.4 ? 
+                lyricSentences[Math.floor(Math.random()*lyricSentences.length)] : 
+                fragments[Math.floor(Math.random()*fragments.length)];
+            particles.push(new Particle(mx, my, txt));
+        }
+    };
+    window.onmousedown = () => isDown = true;
+    window.onmouseup = () => isDown = false;
+
+    function draw() {
+        frame++;
+        
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+        ctx.fillRect(0, 0, w, h);
+
+        // 核心视觉反馈：点击或随机触发画面反转
+        if (isDown || Math.random() > 0.985) {
+            ctx.globalCompositeOperation = 'difference';
+            ctx.fillStyle = (frame % 2 === 0) ? '#fff' : '#111';
+            ctx.fillRect(0, 0, w, h);
+            ctx.globalCompositeOperation = 'source-over';
+
+            // 画面横切位移
+            const sliceY = Math.random() * h;
+            const sliceH = Math.random() * 120;
+            ctx.drawImage(canvas, 0, sliceY, w, sliceH, (Math.random()-0.5)*150, sliceY, w, sliceH);
+        }
+
+        particles = particles.filter(p => p.life > 0);
+        particles.forEach(p => {
+            p.update();
+            p.draw();
+        });
+
+        // 垂直参考线（维持极简氛围）
+        if (mx > 0) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(mx, 0);
+            ctx.lineTo(mx, h);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(mx + (Math.random()-0.5)*30, my + (Math.random()-0.5)*30, Math.random()*40, 1);
+        }
+
+        requestAnimationFrame(draw);
+    }
+
+    // 偶尔自动生成歌词，防止画面太静
+    setInterval(() => {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        particles.push(new Particle(x, y, fragments[Math.floor(Math.random()*fragments.length)]));
+    }, 1500);
+
+    draw();
+</script>
+</body>
+</html>
