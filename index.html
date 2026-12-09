@@ -230,7 +230,10 @@
     }, { passive: true });
 
     function releasePointer(e) {
-        if (e && e.pointerType === 'touch') activePointer = null;
+        if (e && e.pointerType === 'touch') {
+            if (activePointer !== null && e.pointerId !== activePointer) return;
+            activePointer = null;
+        }
         isDown = false;
     }
     window.addEventListener('pointerup', releasePointer, { passive: true });
